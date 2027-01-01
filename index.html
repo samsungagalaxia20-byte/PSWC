@@ -1,89 +1,43 @@
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07111d">
-<title>PSWC AI · Weather Intelligence</title>
-<link rel="preconnect" href="https://unpkg.com">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-:root{color-scheme:dark;--bg:#07111d;--panel:#0d1b2a;--panel2:#102235;--line:#20374b;--muted:#8da4b8;--text:#e8f1f8;--cyan:#4bd4e8;--blue:#5c9dff;--amber:#f5b94c;--red:#ff6878;--green:#55d6a0;--shadow:0 12px 32px #0004}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#12304a 0,transparent 55%),var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
-button{font:inherit;color:inherit;cursor:pointer}.app{max-width:1600px;margin:auto;padding:18px 22px 30px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 18px;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border:1px solid #2b667c;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#123c50,#0d2030);color:var(--cyan);font-size:21px}
-.brand h1{font-size:17px;letter-spacing:.12em;margin:0;font-weight:800}.brand p{margin:2px 0 0;color:var(--muted);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
-.topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.live{display:flex;align-items:center;gap:7px;color:#a9c0d2;font-size:11px;letter-spacing:.1em;text-transform:uppercase}.dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px currentColor}.pill{border:1px solid var(--line);background:#0b1926;border-radius:8px;padding:7px 10px;color:var(--muted);font-size:11px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-top:16px}.maincol,.side{min-width:0}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.sectionhead h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:0;color:#b9cbd9}.eyebrow{font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
-.engines{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}.engine{background:linear-gradient(145deg,#102337,#0b1927);border:1px solid var(--line);border-radius:13px;padding:14px;position:relative;overflow:hidden}.engine:after{content:"";position:absolute;right:-25px;top:-45px;width:130px;height:130px;border-radius:50%;border:1px solid #31516a55;box-shadow:0 0 0 18px #31516a16,0 0 0 36px #31516a0c}.engine.now{border-left:3px solid var(--cyan)}.engine.outlook{border-left:3px solid var(--blue)}.enginehead{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}.engine h3{font-size:13px;letter-spacing:.08em;margin:0}.window{font-size:10px;color:var(--cyan);background:#123442;padding:4px 7px;border-radius:5px}.outlook .window{color:#9cc4ff;background:#172f4d}.engine p{margin:8px 0 0;color:var(--muted);font-size:12px;max-width:90%;position:relative;z-index:1}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px}.metric .label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}.metric .value{font-size:19px;font-weight:750;margin-top:5px}.metric .sub{font-size:10px;color:var(--muted);margin-top:2px}
-.mapcard{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:var(--shadow)}.maptop{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);gap:10px}.maptop strong{font-size:12px;letter-spacing:.1em}.maptools{display:flex;gap:6px;flex-wrap:wrap}.tool{background:#12263a;border:1px solid #28435b;border-radius:7px;padding:6px 9px;color:#a9c0d2;font-size:10px}.tool.active{background:#123b4a;border-color:#28748a;color:#76e5f0}.mapwrap{position:relative}#map{height:510px;width:100%;background:#091724}.mapnote{position:absolute;z-index:500;left:12px;bottom:12px;background:#071522eF;border:1px solid #29445b;border-radius:8px;padding:8px 10px;color:#9eb3c5;font-size:10px;max-width:260px;pointer-events:none}.legend{display:flex;gap:13px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}.legend span{display:flex;align-items:center;gap:6px}.swatch{width:7px;height:7px;border-radius:50%;background:#6f8ca3}
-.sidecard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.sidecard h3{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#bdcddb;margin:0 0 12px}.statusrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #1b3042;font-size:11px}.statusrow:last-child{border:0;padding-bottom:0}.statusrow span:first-child{color:var(--muted)}.state{color:var(--amber);font-weight:650}.state.ok{color:var(--green)}.state.off{color:#91a5b5}
-.action{width:100%;border:1px solid #28677c;background:linear-gradient(110deg,#124257,#123047);padding:11px;border-radius:8px;color:#c8f7fb;font-weight:700;font-size:11px;letter-spacing:.06em}.action.secondary{margin-top:7px;background:#102235;border-color:#294258;color:#b4c8d8}.log{font:10px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#91a9ba;white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;background:#081521;border:1px solid #1c3448;border-radius:8px;padding:10px}
-.notice{font-size:10px;color:#8299ab;line-height:1.6;margin:10px 1px}.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#627d92;font-size:10px;padding:14px 2px 0}
-.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:9px!important;background:#071522cc!important;color:#7892a7!important}.leaflet-control-attribution a{color:#70bbd3!important}.leaflet-bar a{background:#102235!important;color:#d9eaf4!important;border-color:#29445a!important}
-@media(max-width:1050px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sidecard{margin:0}.metrics{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:620px){.app{padding:12px 11px 24px}.top{align-items:flex-start}.brand h1{font-size:14px}.topright{justify-content:flex-end}.topright .pill{display:none}.engines{grid-template-columns:1fr}.metrics{gap:7px}.metric{padding:10px}.metric .value{font-size:17px}#map{height:440px}.side{grid-template-columns:1fr}.maptop{align-items:flex-start;flex-direction:column}.maptools{width:100%}.tool{flex:1}.foot{font-size:9px}}
-</style>
-</head>
-<body>
-<div class="app">
-<header class="top">
- <div class="brand"><div class="mark">⌁</div><div><h1>PSWC <span style="color:var(--cyan)">AI</span> TEST LAB</h1><p>Weather intelligence · Paraguay & Southern Cone</p></div></div>
- <div class="topright"><div class="live"><i class="dot" id="liveDot"></i><span id="liveText">SISTEMA EN ESPERA DE DATOS</span></div><div class="pill" id="clock">--:--:-- UTC</div></div>
-</header>
-<div class="layout">
- <main class="maincol">
-  <div class="sectionhead"><h2>Prediction systems</h2><span class="eyebrow">Dual-engine architecture</span></div>
-  <div class="engines">
-   <article class="engine now"><div class="enginehead"><h3>01 / NOWCASTING</h3><span class="window">0–2 HORAS</span></div><p>Seguimiento de células activas, evolución convectiva, desplazamiento y señales de intensificación.</p></article>
-   <article class="engine outlook"><div class="enginehead"><h3>02 / CONVECTIVE OUTLOOK</h3><span class="window">3–6 HORAS</span></div><p>Entorno atmosférico, iniciación convectiva y potencial de tiempo severo por región.</p></article>
-  </div>
-  <div class="metrics">
-   <div class="metric"><div class="label">Células detectadas</div><div class="value" id="cells">—</div><div class="sub">Requiere observación válida</div></div>
-   <div class="metric"><div class="label">Riesgo convectivo</div><div class="value" id="risk">N/D</div><div class="sub">Sin diagnóstico calculado</div></div>
-   <div class="metric"><div class="label">Última observación</div><div class="value" id="obs">—</div><div class="sub">Hora de captura no disponible</div></div>
-   <div class="metric"><div class="label">Fuentes activas</div><div class="value" id="sources">0 / 4</div><div class="sub">Satélite · Rayos · Modelo · Radar</div></div>
-  </div>
-  <section class="mapcard">
-   <div class="maptop"><strong>REGIONAL SITUATIONAL MAP</strong><div class="maptools"><button class="tool active" id="baseBtn">BASE MAP</button><button class="tool" id="paraguayBtn">PARAGUAY</button><button class="tool" id="resetBtn">RESET VIEW</button></div></div>
-   <div class="mapwrap"><div id="map" aria-label="Mapa regional centrado en Paraguay"></div><div class="mapnote">VISOR GEOGRÁFICO · Sin ecos ni polígonos meteorológicos cargados. Las capas de tormenta se activarán cuando existan datos observados verificables.</div></div>
-   <div class="legend"><span><i class="swatch"></i>Sin observación</span><span>Las alertas y trayectorias aparecerán únicamente con datos validados.</span></div>
-  </section>
- </main>
- <aside class="side">
-  <section class="sidecard"><h3>Data source monitor</h3>
-   <div class="statusrow"><span>GOES ABI · Satellite</span><b class="state off" id="abiState">PENDIENTE</b></div>
-   <div class="statusrow"><span>GOES GLM · Lightning</span><b class="state off" id="glmState">PENDIENTE</b></div>
-   <div class="statusrow"><span>GFS / GEFS · NWP</span><b class="state off" id="nwpState">PENDIENTE</b></div>
-   <div class="statusrow"><span>SMN · Radar</span><b class="state" id="radarState">NO AUTORIZADO</b></div>
-   <p class="notice">El estado cambiará a DISPONIBLE solo después de comprobar una respuesta real de la fuente. No se muestran datos simulados.</p>
-  </section>
-  <section class="sidecard"><h3>Backend connection</h3><div class="statusrow"><span>API service</span><b class="state" id="backendState">SIN COMPROBAR</b></div><button class="action" id="connectBtn">CHECK BACKEND</button><button class="action secondary" id="probeBtn">TEST SMN RADAR ACCESS</button></section>
-  <section class="sidecard"><h3>Diagnostic console</h3><div class="log" id="console">[PSWC] Interface initialized.
-[MAP] Paraguay regional view loading…
-[DATA] Waiting for verified feeds.
-[AI] Prediction engines idle.</div></section>
-  <section class="sidecard"><h3>Operational integrity</h3><div class="statusrow"><span>Fabricated observations</span><b class="state ok">DISABLED</b></div><div class="statusrow"><span>Unverified probabilities</span><b class="state ok">DISABLED</b></div><div class="statusrow"><span>Forecast engine</span><b class="state off">NOT DEPLOYED</b></div><p class="notice">PSWC es un laboratorio experimental. No sustituye avisos oficiales ni servicios de emergencia.</p></section>
- </aside>
-</div>
-<footer class="foot"><span>PSWC AI TEST LAB · EXPERIMENTAL METEOROLOGICAL PLATFORM</span><span>Map data © OpenStreetMap contributors</span><span id="updated">UI build · 2027</span></footer>
-</div>
+
+.ticklabels{display:flex;justify-content:space-between;color:#70889b;font-size:8px;margin:4px 40px 0}
+.bottomgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.mini{padding:12px}.mini h3{margin:0 0 8px;font-size:10px;letter-spacing:.12em}.mini p{margin:0;color:var(--muted);font-size:10px}.feedrow{display:flex;justify-content:space-between;border-top:1px solid #1c3041;padding:7px 0;font-size:10px}.feedrow span{color:var(--muted)}.console{font:9px/1.5 ui-monospace,monospace;color:#91a9ba;white-space:pre-wrap;max-height:100px;overflow:auto}.disclaimer{color:#72899b;font-size:9px;margin:12px 2px}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:8px!important;background:#071522dd!important;color:#8298aa!important}.leaflet-control-attribution a{color:#7ac9dc!important}.leaflet-bar a{background:#102438!important;color:#dcebf4!important;border-color:#29465c!important}
+@media(max-width:900px){.workspace{grid-template-columns:225px minmax(0,1fr)}#map{height:58vh;min-height:400px}}
+@media(max-width:680px){.app{padding:10px}.header{height:auto;min-height:50px}.headright{font-size:9px}.workspace{grid-template-columns:1fr}.left{display:grid;grid-template-columns:1fr;gap:10px}.panel{order:1}.ai{order:2;margin:0}.models{display:grid;grid-template-columns:1fr 1fr}.model{border-right:1px solid #1a2d3e}.model:nth-child(odd){border-left:0}.model:nth-last-child(-n+2){border-bottom:0}.model{padding:9px 8px;grid-template-columns:32px 1fr}.logo{height:31px;width:31px}.state{grid-column:2;text-align:left}.maphead{align-items:flex-start;flex-direction:column}.maptools{width:100%}.btn{flex:1}#map{height:55vh;min-height:390px}.bottomgrid{grid-template-columns:1fr}.brandname{font-size:14px}}
+</style></head>
+<body><div class="app">
+<header class="header"><div class="brand"><div class="brandmark">⌁</div><div><div class="brandname">PSWC <em>AI</em></div><div class="subtitle">Severe weather intelligence · Paraguay</div></div></div><div class="headright"><span class="live"><i class="pulse" id="pulse"></i><span id="live">INICIALIZANDO</span></span><span id="clock">--:--:-- UTC</span></div></header>
+<div class="workspace">
+<aside class="left">
+<section class="panel"><div class="paneltitle">Satellite & model network <span>05 FEEDS</span></div><div class="models">
+<div class="model"><div class="logo goes">ABI</div><div><div class="modelname">GOES-16 / GOES-19</div><div class="modeldesc">ABI · Visible / IR / Water vapor</div></div><div class="state wait" id="abi">NO VERIFICADO</div></div>
+<div class="model"><div class="logo glm">GLM</div><div><div class="modelname">GOES GLM</div><div class="modeldesc">Lightning mapper · Flashes</div></div><div class="state wait" id="glm">NO VERIFICADO</div></div>
+<div class="model"><div class="logo gfs">GFS</div><div><div class="modelname">NOAA GFS</div><div class="modeldesc">Global forecast · 0–6 h+</div></div><div class="state wait" id="gfs">NO VERIFICADO</div></div>
+<div class="model"><div class="logo gefs">GEFS</div><div><div class="modelname">NOAA GEFS</div><div class="modeldesc">Ensemble · Uncertainty</div></div><div class="state wait" id="gefs">NO VERIFICADO</div></div>
+<div class="model"><div class="logo radar">RAD</div><div><div class="modelname">SMN / DMH / INPE</div><div class="modeldesc">Radar regional · Reflectivity</div></div><div class="state" id="radar">AUTH / PENDIENTE</div></div>
+</div></section>
+<section class="ai"><div class="aihead"><b>PSWC AI · AUTO ANALYSIS</b><span class="auto">● AUTO MODE</span></div><p id="aiText">Motor de análisis iniciado. Comprobando fuentes y esperando observaciones verificadas. No se generan diagnósticos sin datos.</p><div class="airesult"><strong id="aiState">ESPERANDO DATOS</strong><small id="aiSub">Nowcasting 0–2 h · Outlook 3–6 h</small></div></section>
+</aside>
+<main class="right">
+<section class="panel">
+<div class="maphead"><div><h2>PARAGUAY · REGIONAL WEATHER MAP</h2><small id="mapstatus">Mapa base · capas meteorológicas aún sin datos</small></div><div class="maptools"><button class="btn active" id="full">PARAGUAY</button><button class="btn" id="region">REGIÓN</button><button class="btn" id="reset">CENTRAR</button></div></div>
+<div class="mapbox"><div id="map"></div><div class="mapoverlay"><b>PSWC / LIVE GEO VIEW</b><span>Paraguay · NE Argentina · Sur de Brasil</span></div><div class="maplegend"><div class="legrow"><i class="dot" style="background:#43d3e5"></i>Observación satelital</div><div class="legrow"><i class="dot" style="background:#f3bd58"></i>Actividad convectiva</div><div class="legrow"><i class="dot" style="background:#ff6679"></i>Riesgo severo</div><small>Se activa con datos reales</small></div></div>
+<div class="timeline"><div class="timehead"><b>RADAR / SATELLITE LOOP · ANIMATION</b><span id="frameLabel">SIN SECUENCIA DISPONIBLE</span></div><div class="timecontrols"><button class="play" id="play" aria-label="Reproducir animación">▶</button><input class="range" id="frame" type="range" min="0" max="0" value="0" disabled><span id="frameTime" style="font-size:9px;color:var(--muted)">--:--</span></div><div class="ticklabels"><span>T−60m</span><span>T−45m</span><span>T−30m</span><span>T−15m</span><span>ACTUAL</span></div></div>
+</section>
+<div class="bottomgrid"><section class="panel mini"><h3>DUAL FORECAST ENGINES</h3><div class="feedrow"><b>NOWCASTING</b><span>0–2 horas · células activas</span></div><div class="feedrow"><b>CONVECTIVE OUTLOOK</b><span>3–6 horas · iniciación</span></div><p>Ambos motores se actualizarán automáticamente al recibir datos y completar el procesamiento.</p></section><section class="panel mini"><h3>LIVE DIAGNOSTICS</h3><div class="console" id="console">[PSWC] Interface ready.
+[MAP] Paraguay view initialized.
+[AI] Auto-analysis waiting for validated feeds.</div></section></div>
+<p class="disclaimer">PSWC AI es una plataforma experimental. Los productos, alertas y probabilidades solo se mostrarán cuando exista información real, con hora de observación y procedencia. No sustituye los avisos oficiales.</p>
+</main></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-const log=(s)=>{const el=$('console');el.textContent+='\n'+new Date().toISOString().slice(11,19)+' '+s;el.scrollTop=el.scrollHeight;};
-function tick(){$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC';}
-tick();setInterval(tick,1000);
-let map;
-if(window.L){map=L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([-23.45,-58.45],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);L.control.scale({imperial:false,metric:true}).addTo(map);log('[MAP] Basemap ready; centered on Paraguay.');}
-$('resetBtn').onclick=()=>{if(map)map.setView([-23.45,-58.45],5);};
-$('paraguayBtn').onclick=()=>{if(map)map.setView([-23.45,-58.45],6);};
-$('baseBtn').onclick=()=>{if(map)map.setView([-23.45,-58.45],5);};
-const backend='https://pswc-1.onrender.com';
-$('connectBtn').onclick=async()=>{const b=$('backendState');b.textContent='CONSULTANDO…';b.className='state';log('[API] Checking '+backend+'/api/status');try{const r=await fetch(backend+'/api/status');const j=await r.json();if(!r.ok)throw Error('HTTP '+r.status);b.textContent='CONECTADO';b.className='state ok';$('liveText').textContent='BACKEND CONECTADO · FEEDS PENDIENTES';$('liveDot').style.background='var(--green)';log('[API] Connected. '+(j.message||''));}catch(e){b.textContent='SIN CONEXIÓN';b.className='state';log('[API] Connection failed: '+e.message);}};
-$('probeBtn').onclick=async()=>{const b=$('radarState');b.textContent='CONSULTANDO…';b.className='state';log('[SMN] Testing radar catalog access…');try{const r=await fetch(backend+'/api/radar/smn/probe');const j=await r.json();if(!r.ok)throw Error('HTTP '+r.status);const blocked=(j.radars||[]).some(x=>x.blocked_by_auth||x.http_status===401||x.http_status===403);const available=(j.radars||[]).some(x=>(x.usable_images||0)>0);if(available){b.textContent='IMÁGENES DISPONIBLES';b.className='state ok';}else if(blocked){b.textContent='REQUIERE API KEY';b.className='state';}else{b.textContent='SIN IMÁGENES';b.className='state off';}log('[SMN] '+(j.radars||[]).map(x=>x.radar_id+': HTTP '+(x.http_status??'error')+', '+(x.usable_images||0)+' usable frames').join(' | '));}catch(e){b.textContent='ERROR DE CONSULTA';b.className='state';log('[SMN] Probe failed: '+e.message);}};
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id),backend='https://pswc-1.onrender.com';
+function say(s){let c=$('console');c.textContent+='\n'+new Date().toISOString().slice(11,19)+' '+s;c.scrollTop=c.scrollHeight}
+function clock(){$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC'}clock();setInterval(clock,1000);
+let map;if(window.L){map=L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([-23.45,-58.45],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:13,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);L.control.scale({imperial:false}).addTo(map);say('[MAP] Base map loaded. No weather overlay fabricated.')}
+$('full').onclick=()=>map&&map.setView([-23.45,-58.45],6);$('region').onclick=()=>map&&map.setView([-25.2,-56.5],5);$('reset').onclick=()=>map&&map.setView([-23.45,-58.45],6);
+async function checkBackend(){try{let r=await fetch(backend+'/api/status');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$('live').textContent='BACKEND ONLINE';$('pulse').style.background='var(--green)';say('[API] Backend online · '+(d.version||'status OK'));return true}catch(e){$('live').textContent='BACKEND OFFLINE';say('[API] '+e.message);return false}}
+async function probe(){if(!await checkBackend())return;try{let r=await fetch(backend+'/api/radar/smn/probe');let d=await r.json();let auth=(d.radars||[]).some(x=>x.http_status===401||x.http_status===403);let ok=(d.radars||[]).some(x=>(x.usable_images||0)>0);$('radar').textContent=ok?'IMÁGENES':'REQUIERE API KEY';$('radar').className='state '+(ok?'ok':'');say('[RADAR] '+(d.radars||[]).map(x=>x.radar_id+' HTTP '+x.http_status).join(' | '));if(auth)say('[RADAR] SMN authentication required.');}catch(e){say('[RADAR] Probe error '+e.message)}}
+async function autoStart(){say('[AI] Automatic source check started.');await checkBackend();await probe();$('aiText').textContent='Conector de radar comprobado. ABI, GLM y modelos NWP aún necesitan integración y validación antes de alimentar el análisis automático.';$('aiState').textContent='DIAGNÓSTICO PARCIAL';$('aiSub').textContent='Fuentes satelitales y NWP: pendientes de conexión real';}
+autoStart();setInterval(()=>{checkBackend()},300000);setInterval(()=>{probe()},900000);
+let playing=false,timer=null;$('play').onclick=()=>{if(playing){clearInterval(timer);playing=false;$('play').textContent='▶';}else{say('[LOOP] No frames available; animation remains disabled until real sequence is connected.');$('frameLabel').textContent='SIN DATOS PARA ANIMAR';}};
+</script></body></html>
