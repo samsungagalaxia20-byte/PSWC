@@ -157,3 +157,74 @@ def config():
     return {"radars": RADARS, "smn_images_base": SMN_IMAGES_BASE,
             "custom_feed_configured": bool(FEED_URL),
             "probe_endpoint": "/api/radar/smn/probe"}
+
+
+# Public NOAA GOES quicklooks and Open-Meteo model diagnostics.
+# These endpoints expose source timestamps and never synthesize missing observations.
+@app.get("/api/satellite/latest")
+async def satellite_latest():
+    products = {
+        "abi_geocolor": "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/latest.jpg",
+        "glm_lightning": "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/FD/EXTENT3/latest.jpg",
+    }
+    out = {}
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+        for name, url in products.items():
+            try:
+                response = await client.head(url)
+                if response.status_code >= 400:
+                    response = await client.get(url, headers={"Range": "bytes=0-0"})
+                out[name] = {
+                    "available": response.status_code < 400,
+                    "url": url,
+                    "last_modified": response.headers.get("last-modified"),
+                    "source": "NOAA NESDIS STAR GOES-19",
+                }
+            except httpx.HTTPError as exc:
+                out[name] = {"available": False, "url": url, "error": str(exc)}
+    return {"checked_at": datetime.now(timezone.utc).isoformat(), "products": out}
+
+@app.get("/api/models/gfs")
+async def gfs_diagnostics():
+    params = {
+        "latitude": -23.45, "longitude": -58.45,
+        "hourly": "cape,convective_inhibition,precipitation,precipitation_probability,wind_gusts_10m,dew_point_2m",
+        "forecast_hours": 6, "timezone": "UTC", "models": "gfs_global"
+    }
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get("https://api.open-meteo.com/v1/forecast", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        hourly = payload.get("hourly", {})
+        times = hourly.get("time", [])
+        rows = []
+        for i, stamp in enumerate(times):
+            rows.append({"time": stamp, **{k: v[i] if i < len(v) else None
+                for k, v in hourly.items() if k != "time"}})
+        return {"available": True, "source": "Open-Meteo GFS Global", "model": payload.get("model"),
+                "timezone": payload.get("timezone"), "latitude": payload.get("latitude"),
+                "longitude": payload.get("longitude"), "hourly": rows,
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "note": "Model guidance, not a calibrated severe-weather probability."}
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"GFS data retrieval failed: {exc}")
+
+@app.get("/api/models/gefs")
+async def gefs_diagnostics():
+    params = {
+        "latitude": -23.45, "longitude": -58.45,
+        "hourly": "precipitation,temperature_2m",
+        "forecast_hours": 6, "timezone": "UTC", "models": "gfs_seamless"
+    }
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get("https://ensemble-api.open-meteo.com/v1/ensemble", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        return {"available": True, "source": "Open-Meteo ensemble API",
+                "model": payload.get("model"), "hourly": payload.get("hourly", {}),
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "note": "Ensemble guidance; member spread is not a calibrated severe-weather probability."}
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"GEFS/ensemble retrieval failed: {exc}")
