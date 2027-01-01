@@ -1,3 +1,8 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 httpx==0.28.1
+numpy
+scipy
+xarray
+h5netcdf
+s3fs
