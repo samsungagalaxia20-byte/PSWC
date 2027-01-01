@@ -7,7 +7,9 @@ storm detector until connected to quality-controlled observations and validated.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
+import time
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
@@ -194,3 +196,27 @@ def estimate_nowcast_endpoint(request: NowcastRequest):
         }
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+# Lightweight status endpoint. No observation ingestion pipeline is connected yet,
+# so this deliberately returns an empty feature list instead of fabricated cells.
+_nowcast_status_cache = {"t": 0.0, "d": None}
+
+
+@router.get("")
+def nowcast_status():
+    now = time.time()
+    if now - _nowcast_status_cache["t"] > 600 or _nowcast_status_cache["d"] is None:
+        _nowcast_status_cache.update(
+            t=now,
+            d={
+                "status": "waiting_for_observations",
+                "features": [],
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "message": (
+                    "No satellite/radar ingestion pipeline is connected to the "
+                    "nowcasting engine yet. No storm cells are being reported."
+                ),
+            },
+        )
+    return _nowcast_status_cache["d"]
