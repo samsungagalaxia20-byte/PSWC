@@ -215,7 +215,7 @@ async def gefs_diagnostics():
     params = {
         "latitude": -23.45, "longitude": -58.45,
         "hourly": "precipitation,temperature_2m",
-        "forecast_hours": 6, "timezone": "UTC", "models": "gfs_seamless"
+        "forecast_hours": 6, "timezone": "UTC", "models": "ncep_gefs_seamless"
     }
     try:
         async with httpx.AsyncClient(timeout=30) as client:
