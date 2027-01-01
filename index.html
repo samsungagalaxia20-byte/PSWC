@@ -1,8 +1,59 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PSWC AI TEST LAB</title>
-<style>body{margin:0;background:#081321;color:#e8f1fa;font:16px system-ui}main{max-width:900px;margin:auto;padding:16px}section{background:#132337;border:1px solid #29425e;border-radius:12px;padding:14px;margin:12px 0}button,input{padding:11px;border-radius:8px;border:1px solid #49617b;background:#20364d;color:white}input{width:100%;box-sizing:border-box;margin:8px 0}iframe{width:100%;height:65vh;border:0;border-radius:10px;background:#101b29}.muted{color:#b2c4d8}a{color:#8cc8ff}</style></head>
-<body><main><h1>PSWC AI TEST LAB</h1><p class="muted">Laboratorio experimental de vigilancia meteorológica · Paraguay y región.</p>
-<section><h2>Conexión del motor</h2><label>URL del backend</label><input id="api" value="https://pswc-1.onrender.com" placeholder="https://tu-servicio.onrender.com"><button id="connect">Comprobar conexión</button><p id="status" class="muted">Backend sin configurar.</p></section>
-<section><h2>Radar oficial argentino</h2><p class="muted">Visor oficial SMN. Seleccioná el mosaico nacional o el radar de Resistencia cuando esté disponible.</p><p><a href="https://ws2.smn.gob.ar/radar" target="_blank" rel="noopener">Abrir radar del SMN en una pestaña</a></p><iframe src="https://ws2.smn.gob.ar/radar" title="Radar SMN"></iframe></section>
-<section><h2>Estado de predicción</h2><p class="muted">Sin feed autorizado de escaneos no se emiten predicciones. El visor por sí solo no entrega píxeles al motor de análisis.</p></section></main>
-<script>const i=document.getElementById('api'),s=document.getElementById('status');document.getElementById('connect').onclick=async()=>{let b=i.value.trim().replace(/\/+$/,'');if(!b){s.textContent='Ingresá primero la URL HTTPS del backend.';return}s.textContent='Consultando…';try{let r=await fetch(b+'/api/status');let j=await r.json();s.textContent=(j.ready?'Backend activo; ':'Backend conectado, feed pendiente; ')+(j.message||'');}catch(e){s.textContent='No se pudo conectar: '+e.message;}};</script></main></body></html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PSWC AI TEST LAB</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#081321;color:#e8f1fa;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}
+section{background:#132337;border:1px solid #29425e;border-radius:14px;padding:16px;margin:14px 0}
+button,input{padding:12px;border-radius:9px;border:1px solid #49617b;background:#20364d;color:white}
+button{cursor:pointer;font-weight:650}input{width:100%;box-sizing:border-box;margin:8px 0}
+.muted{color:#b2c4d8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.radar{background:#0a1726;border:1px solid #29425e;border-radius:12px;padding:10px;min-width:0}
+.radar img{width:100%;height:auto;min-height:130px;object-fit:contain;background:#07101a;border-radius:8px}
+.radar h3{margin:4px 0 8px}.small{font-size:13px;color:#b2c4d8;overflow-wrap:anywhere}
+a{color:#8cc8ff}.status{padding:10px;border-radius:8px;background:#0a1726}
+</style>
+</head>
+<body><main>
+<h1>PSWC AI TEST LAB</h1><p class="muted">Laboratorio experimental de vigilancia meteorológica · Paraguay y región.</p>
+<section><h2>Conexión del motor</h2><label>URL del backend</label><input id="api" value="https://pswc-1.onrender.com"><button id="connect">Comprobar conexión</button><p id="status" class="muted">Backend sin comprobar.</p></section>
+<section><h2>Imágenes de radar SMN</h2>
+<p class="muted">Consulta RMA4 (Resistencia), RMA8 (Mercedes) y el mosaico nacional. El servicio SMN puede exigir autorización para entregar el catálogo de imágenes.</p>
+<button id="probe">CONSULTAR IMÁGENES DE RADAR</button>
+<p id="probeStatus" class="status muted">Todavía no se consultaron imágenes.</p>
+<div id="radars" class="grid"></div>
+<p class="small">Si el SMN devuelve solo un catálogo JSON, o exige token, esta pantalla lo indicará. No se inventan imágenes.</p>
+</section>
+<section><h2>Visor oficial</h2><p><a href="https://ws2.smn.gob.ar/radar" target="_blank" rel="noopener">Abrir radar oficial del SMN</a></p></section>
+<section><h2>Estado de predicción</h2><p class="muted">Las predicciones automáticas permanecen desactivadas hasta disponer de una secuencia real de imágenes con hora de captura y acceso autorizado.</p></section>
+</main>
+<script>
+const api=document.getElementById('api'),statusEl=document.getElementById('status');
+function base(){return api.value.trim().replace(/\/+$/,'')}
+document.getElementById('connect').onclick=async()=>{statusEl.textContent='Consultando backend…';try{const r=await fetch(base()+'/api/status');const j=await r.json();statusEl.textContent='Backend conectado. Feed externo configurado: '+(j.authorized_custom_feed_configured?'sí':'no')+'. '+(j.message||'');}catch(e){statusEl.textContent='No se pudo conectar: '+e.message;}};
+document.getElementById('probe').onclick=async()=>{
+ const out=document.getElementById('radars'),msg=document.getElementById('probeStatus');
+ out.replaceChildren();msg.textContent='Consultando SMN desde Render…';
+ try{
+  const r=await fetch(base()+'/api/radar/smn/probe');const data=await r.json();
+  if(!r.ok)throw new Error(data.detail||('HTTP '+r.status));
+  let count=0;
+  for(const radar of (data.radars||[])){
+   const card=document.createElement('article');card.className='radar';
+   const h=document.createElement('h3');h.textContent=radar.radar_id+' · '+radar.name;card.append(h);
+   const info=document.createElement('p');info.className='small';
+   info.textContent='HTTP '+(radar.http_status??'—')+' · imágenes utilizables: '+(radar.usable_images??0);card.append(info);
+   for(const frame of (radar.latest||[])){
+    if(!frame.image_url)continue;
+    const img=document.createElement('img');img.loading='lazy';img.alt='Radar '+radar.radar_id;img.src=frame.image_url;img.onerror=()=>{img.alt='Imagen no disponible';img.style.display='none';};
+    card.append(img);const stamp=document.createElement('p');stamp.className='small';stamp.textContent=frame.timestamp||frame.filename||'Hora no informada';card.append(stamp);count++;
+   }
+   if(radar.blocked_by_auth){const p=document.createElement('p');p.className='small';p.textContent='El SMN exige autorización. Se necesita acceso oficial.';card.append(p);}
+   else if(!radar.usable_images){const p=document.createElement('p');p.className='small';p.textContent=radar.detail||'No se encontraron URLs de imágenes en la respuesta.';card.append(p);}
+   out.append(card);
+  }
+  msg.textContent='Consulta terminada: '+count+' imagen(es) con URL encontradas. Revisá el resultado por radar. '+(data.warning||'');
+ }catch(e){msg.textContent='No se pudo consultar el catálogo: '+e.message;}
+};
+</script></body></html>
