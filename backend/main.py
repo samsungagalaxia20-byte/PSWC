@@ -164,8 +164,8 @@ def config():
 @app.get("/api/satellite/latest")
 async def satellite_latest():
     products = {
-        "abi_geocolor": "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/latest.jpg",
-        "glm_lightning": "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/FD/EXTENT3/latest.jpg",
+        "abi_geocolor": "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg",
+        "glm_lightning": "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/FD/EXTENT3/1808x1808.jpg",
     }
     out = {}
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
