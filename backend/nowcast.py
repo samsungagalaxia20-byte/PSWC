@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from scipy.ndimage import gaussian_filter, shift
 
 
@@ -145,3 +147,50 @@ def build_nowcast(previous: Any, current: Any, threshold: float,
             "Lead steps must be mapped to real timestamps by the data-ingestion layer.",
         ],
     }
+
+
+router = APIRouter(prefix="/api/nowcast", tags=["nowcast"])
+
+
+class NowcastRequest(BaseModel):
+    previous: list[list[float]]
+    current: list[list[float]]
+    threshold: float
+    lead_steps: list[int] = Field(default_factory=lambda: [1, 2])
+
+
+@router.post("/estimate")
+def estimate_nowcast_endpoint(request: NowcastRequest):
+    """Experimental optical translation extrapolation for supplied observed grids."""
+    try:
+        result = build_nowcast(
+            request.previous,
+            request.current,
+            request.threshold,
+            tuple(request.lead_steps),
+        )
+        # Return JSON-safe summaries; never expose NumPy arrays or NaN values.
+        forecasts = []
+        for item in result["forecasts"]:
+            grid = item["field"]
+            safe_grid = [
+                [float(v) if np.isfinite(v) else None for v in row]
+                for row in grid
+            ]
+            forecasts.append({
+                "lead_steps": item["lead_steps"],
+                "method": item["method"],
+                "projected_field": safe_grid,
+            })
+        return {
+            "status": result["status"],
+            "motion": result["motion"],
+            "detections": {
+                "threshold": result["detections"]["threshold"],
+                "objects": result["detections"]["objects"],
+            },
+            "forecasts": forecasts,
+            "limitations": result["limitations"],
+        }
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
