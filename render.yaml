@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: pswc-radar-connector
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/status
+    envVars:
+      - key: SMN_RADAR_FEED_URL
+        sync: false
+      - key: SMN_RADAR_FEED_TOKEN
+        sync: false
