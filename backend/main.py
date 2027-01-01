@@ -228,3 +228,6 @@ async def gefs_diagnostics():
                 "note": "Ensemble guidance; member spread is not a calibrated severe-weather probability."}
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(502, f"GEFS/ensemble retrieval failed: {exc}")
+
+from nowcast import router
+app.include_router(router)
