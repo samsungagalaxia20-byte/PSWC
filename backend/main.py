@@ -235,3 +235,21 @@ app.include_router(router)
 
 from extras import router as extras_router
 app.include_router(extras_router)
+
+
+# The trained artifact is deliberately optional. The Colab training script
+# must produce and upload models/pswc_unet.pt before inference can be enabled.
+@app.get("/api/ai/status")
+def ai_status():
+    model_path = os.path.join(os.path.dirname(__file__), "models", "pswc_unet.pt")
+    available = os.path.isfile(model_path)
+    return {
+        "name": "PSWC experimental U-Net",
+        "status": "model_artifact_available" if available else "awaiting_training",
+        "trained": available,
+        "inference_enabled": False,
+        "model_path": "models/pswc_unet.pt",
+        "target": "GOES-19 ABI C13 cold-cloud-top mask",
+        "horizon_minutes": 30,
+        "note": "No trained weights are included. This endpoint does not generate predictions."
+    }
