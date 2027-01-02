@@ -1,0 +1,32 @@
+"""Estaciones automáticas de la DMH/DINAC (feed público oficial)."""
+import time, datetime as dt
+import httpx
+from fastapi import APIRouter, HTTPException
+
+URL = "https://www.meteorologia.gov.py/emas/data.json"
+router, cache = APIRouter(), {}
+
+def parse(data, now):
+    out = []
+    for e in data["estaciones"].values():
+        m, o = e["metadatos"], e.get("ultima_observacion")
+        if not o: continue
+        when = dt.datetime.strptime(o["fecha"]["utc"], "%Y-%m-%dT%H:%M:%S%z")
+        if not -600 <= (now - when).total_seconds() <= 5400: continue  # solo hasta 90 min
+        v = lambda k: (o.get(k) or {}).get("valor")
+        w = v("velocidad_viento")
+        out.append({"codigo": m["codigo"], "nombre": m["nombre"], "lat": m["latitud"], "lon": m["longitud"],
+                    "hora": when.isoformat(), "temp": v("temperatura_aire"), "hum": v("humedad_relativa"),
+                    "pres": v("presion_qnh"), "lluvia": v("precipitacion"),
+                    "viento_kmh": None if w is None else round(w * 3.6, 1), "dir": v("direccion_viento")})
+    return out
+
+@router.get("/api/dmh")
+def dmh():
+    if time.time() - cache.get("t", 0) > 180:
+        try:
+            data = httpx.get(URL, timeout=30, follow_redirects=True).raise_for_status().json()
+            cache.update(t=time.time(), d={"fuente": "DMH/DINAC Paraguay", "estaciones": parse(data, dt.datetime.now(dt.timezone.utc))})
+        except Exception as e:
+            raise HTTPException(503, str(e))
+    return cache["d"]
