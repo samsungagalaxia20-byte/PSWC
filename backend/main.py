@@ -253,3 +253,6 @@ def ai_status():
         "horizon_minutes": 30,
         "note": "No trained weights are included. This endpoint does not generate predictions."
     }
+
+from lluvia import router as lluvia_router
+app.include_router(lluvia_router)
