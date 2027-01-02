@@ -1,0 +1,44 @@
+"""Lluvia estimada por satélite (NOAA GOES-19 ABI RRQPEF). No es radar."""
+import time, datetime as dt
+import numpy as np
+from fastapi import APIRouter, HTTPException
+
+router, cache = APIRouter(), {}
+X, Y = (0.0319, 0.0590), (-0.0564, -0.0810)  # ventana de Paraguay
+
+def latlon(x, y, p):
+    req, rpol = p.semi_major_axis, p.semi_minor_axis
+    H, k = p.perspective_point_height + req, (req / rpol) ** 2
+    x, y = np.meshgrid(x, y)
+    a = np.sin(x)**2 + np.cos(x)**2 * (np.cos(y)**2 + k * np.sin(y)**2)
+    b = -2 * H * np.cos(x) * np.cos(y)
+    rs = (-b - np.sqrt(b*b - 4*a*(H*H - req*req))) / (2*a)
+    sx, sy, sz = rs*np.cos(x)*np.cos(y), -rs*np.sin(x), rs*np.cos(x)*np.sin(y)
+    return (np.degrees(np.arctan(k * sz / np.hypot(H - sx, sy))),
+            p.longitude_of_projection_origin - np.degrees(np.arctan(sy / (H - sx))))
+
+def read():
+    import s3fs, xarray as xr
+    fs, now, files = s3fs.S3FileSystem(anon=True), dt.datetime.now(dt.timezone.utc), []
+    fs.invalidate_cache()
+    for h in (1, 0):
+        t = now - dt.timedelta(hours=h)
+        files += sorted(fs.glob(f"noaa-goes19/ABI-L2-RRQPEF/{t:%Y/%j/%H}/*.nc"))
+    if not files: raise RuntimeError("SIN DATOS")
+    with fs.open(files[-1], "rb") as f, xr.open_dataset(f, engine="h5netcdf") as ds:
+        end = ds.attrs["time_coverage_end"]
+        s = ds.sel(x=slice(*X), y=slice(*Y)).isel(x=slice(0, None, 3), y=slice(0, None, 3))
+        v = s.RRQPE.values
+        la, lo = latlon(s.x.values, s.y.values, ds.goes_imager_projection)
+    if (now - dt.datetime.fromisoformat(end.replace("Z", "+00:00"))).total_seconds() > 2400:
+        raise RuntimeError("DATOS VENCIDOS")
+    m = np.nan_to_num(v) >= 1
+    return {"hasta": end, "celdas": [[round(float(a), 2), round(float(o), 2), round(float(r), 1)]
+                                     for a, o, r in zip(la[m], lo[m], v[m])]}
+
+@router.get("/api/lluvia")
+def lluvia():
+    if time.time() - cache.get("t", 0) > 600:
+        try: cache.update(t=time.time(), d=read())
+        except Exception as e: raise HTTPException(503, str(e))
+    return cache["d"]
