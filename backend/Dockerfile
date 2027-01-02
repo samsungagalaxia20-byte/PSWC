@@ -5,5 +5,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY main.py .
 COPY nowcast.py .
 COPY extras.py .
+COPY lluvia.py .
 COPY models/ ./models/
 CMD uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}
