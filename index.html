@@ -34,12 +34,38 @@ const $=id=>document.getElementById(id),backend='https://pswc-1.onrender.com';
 function say(s){let c=$('console');c.textContent+='\n'+new Date().toISOString().slice(11,19)+' '+s;c.scrollTop=c.scrollHeight}
 function clock(){$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC'}clock();setInterval(clock,1000);
 let map;if(window.L){map=L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([-23.45,-58.45],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:13,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);L.control.scale({imperial:false}).addTo(map);say('[MAP] Base map loaded. No weather overlay fabricated.')}
+let departmentsLayer=null, glmLayer=null;
+async function loadDepartments(){
+ try{
+  const r=await fetch(backend+'/api/departamentos'); if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();
+  if(departmentsLayer)map.removeLayer(departmentsLayer);
+  departmentsLayer=L.geoJSON(data,{style:()=>({color:'#58c8d8',weight:1.5,opacity:.85,fillColor:'#15394a',fillOpacity:.08}),onEachFeature:(f,l)=>{const p=f.properties||{};const name=p.shapeName||p.name||p.NAME_1||p.ADM1_ES||'Departamento';l.bindTooltip(String(name));}});
+  departmentsLayer.addTo(map);say('[MAP] Límites departamentales cargados · '+data.features.length+' entidades.');
+ }catch(e){say('[DEPARTAMENTOS] '+e.message);}
+}
+async function loadGLM(){
+ try{
+  const r=await fetch(backend+'/api/glm');if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();
+  if(glmLayer)map.removeLayer(glmLayer);
+  glmLayer=L.layerGroup();
+  (data.points||[]).forEach(p=>{
+   const color=p.kind==='flash'?'#ffbd55':'#ffe8a3';
+   L.circleMarker([p.lat,p.lon],{radius:p.kind==='flash'?4:2.5,color,weight:1,fillColor:color,fillOpacity:.8})
+    .bindTooltip(p.kind==='flash'?'GLM flash':'GLM group').addTo(glmLayer);
+  });
+  glmLayer.addTo(map);
+  $('glm').textContent='GLM '+(data.count||0)+' PUNTOS';$('glm').className='state ok';
+  say('[GLM] '+(data.count||0)+' ubicaciones · observado '+data.observed_until);
+ }catch(e){$('glm').textContent='SIN DATOS GLM';$('glm').className='state bad';say('[GLM] '+e.message);}
+}
 $('full').onclick=()=>map&&map.setView([-23.45,-58.45],6);$('region').onclick=()=>map&&map.setView([-25.2,-56.5],5);$('reset').onclick=()=>map&&map.setView([-23.45,-58.45],6);
 async function checkBackend(){try{let r=await fetch(backend+'/api/status');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$('live').textContent='BACKEND ONLINE';$('pulse').style.background='var(--green)';say('[API] Backend online · '+(d.version||'status OK'));return true}catch(e){$('live').textContent='BACKEND OFFLINE';say('[API] '+e.message);return false}}
 async function probe(){if(!await checkBackend())return;try{let r=await fetch(backend+'/api/radar/smn/probe');let d=await r.json();let auth=(d.radars||[]).some(x=>x.http_status===401||x.http_status===403);let ok=(d.radars||[]).some(x=>(x.usable_images||0)>0);$('radar').textContent=ok?'IMÁGENES':'REQUIERE API KEY';$('radar').className='state '+(ok?'ok':'');say('[RADAR] '+(d.radars||[]).map(x=>x.radar_id+' HTTP '+x.http_status).join(' | '));if(auth)say('[RADAR] SMN authentication required.');}catch(e){say('[RADAR] Probe error '+e.message)}}
 async function loadSatellites(){try{let r=await fetch(backend+'/api/satellite/latest');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json(),p=d.products||{};for(const [key,img,stamp,state] of [['abi_geocolor','abiImage','abiStamp','abi'],['glm_lightning','glmImage','glmStamp','glm']]){let x=p[key];if(x&&x.available){$(img).src=x.url+'?t='+Date.now();$(stamp).textContent='NOAA · '+(x.last_modified||'imagen disponible');$(state).textContent='ONLINE';$(state).className='state ok';}else{$(state).textContent='SIN RESPUESTA';$(state).className='state bad';$(stamp).textContent='Fuente no disponible';}}say('[SAT] NOAA GOES-19 ABI/GLM comprobados.')}catch(e){say('[SAT] '+e.message)}}
 async function loadModels(){for(const [path,id] of [['gfs','gfs'],['gefs','gefs']]){try{let r=await fetch(backend+'/api/models/'+path);if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$(id).textContent='DATOS RECIBIDOS';$(id).className='state ok';say('[MODEL] '+path.toUpperCase()+' feed recibido.');if(path==='gfs'&&d.hourly&&d.hourly.length){let h=d.hourly[0];$('aiText').textContent='GFS recibido para Paraguay. CAPE: '+(h.cape??'N/D')+' J/kg · CIN: '+(h.convective_inhibition??'N/D')+' J/kg · ráfagas: '+(h.wind_gusts_10m??'N/D')+' km/h. Variables del modelo, no probabilidad de tiempo severo.';$('aiState').textContent='GFS ACTUALIZADO';$('aiSub').textContent='Guía numérica; falta validación observacional.';}}catch(e){$(id).textContent='NO DISPONIBLE';$(id).className='state bad';say('[MODEL] '+path.toUpperCase()+' '+e.message)}}}
-async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe()]);}
-autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels()},900000);setInterval(()=>{probe()},900000);
+async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe(),loadDepartments(),loadGLM()]);}
+autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels();loadGLM()},900000);setInterval(()=>{probe();loadDepartments()},86400000);
 let playing=false,timer=null;$('play').onclick=()=>{if(playing){clearInterval(timer);playing=false;$('play').textContent='▶';}else{say('[LOOP] Quicklooks NOAA en vivo; esta conexión actualiza imágenes, no reconstruye un archivo histórico.');$('frameLabel').textContent='IMÁGENES EN VIVO · 15 MIN';$('play').textContent='Ⅱ';playing=true;timer=setInterval(()=>loadSatellites(),900000);}};
 </script></body></html>
