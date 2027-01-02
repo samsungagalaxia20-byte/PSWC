@@ -64,8 +64,24 @@ $('full').onclick=()=>map&&map.setView([-23.45,-58.45],6);$('region').onclick=()
 async function checkBackend(){try{let r=await fetch(backend+'/api/status');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$('live').textContent='BACKEND ONLINE';$('pulse').style.background='var(--green)';say('[API] Backend online · '+(d.version||'status OK'));return true}catch(e){$('live').textContent='BACKEND OFFLINE';say('[API] '+e.message);return false}}
 async function probe(){if(!await checkBackend())return;try{let r=await fetch(backend+'/api/radar/smn/probe');let d=await r.json();let auth=(d.radars||[]).some(x=>x.http_status===401||x.http_status===403);let ok=(d.radars||[]).some(x=>(x.usable_images||0)>0);$('radar').textContent=ok?'IMÁGENES':'REQUIERE API KEY';$('radar').className='state '+(ok?'ok':'');say('[RADAR] '+(d.radars||[]).map(x=>x.radar_id+' HTTP '+x.http_status).join(' | '));if(auth)say('[RADAR] SMN authentication required.');}catch(e){say('[RADAR] Probe error '+e.message)}}
 async function loadSatellites(){try{let r=await fetch(backend+'/api/satellite/latest');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json(),p=d.products||{};for(const [key,img,stamp,state] of [['abi_geocolor','abiImage','abiStamp','abi'],['glm_lightning','glmImage','glmStamp','glm']]){let x=p[key];if(x&&x.available){$(img).src=x.url+'?t='+Date.now();$(stamp).textContent='NOAA · '+(x.last_modified||'imagen disponible');$(state).textContent='ONLINE';$(state).className='state ok';}else{$(state).textContent='SIN RESPUESTA';$(state).className='state bad';$(stamp).textContent='Fuente no disponible';}}say('[SAT] NOAA GOES-19 ABI/GLM comprobados.')}catch(e){say('[SAT] '+e.message)}}
+async function loadAIStatus(){
+ try{
+  const r=await fetch(backend+'/api/ai/status');if(!r.ok)throw Error('HTTP '+r.status);
+  const d=await r.json();
+  if(d.trained){
+   $('aiState').textContent='MODELO DISPONIBLE · VALIDAR';
+   $('aiSub').textContent='Artefacto encontrado; inferencia aún deshabilitada hasta verificar métricas.';
+   $('aiText').textContent='Se encontró un archivo de modelo, pero PSWC no lo usa para emitir predicciones hasta completar la revisión de entrenamiento y validación.';
+  }else{
+   $('aiState').textContent='IA EXPERIMENTAL · SIN ENTRENAR';
+   $('aiSub').textContent='U-Net 30 min · pendiente ejecutar Colab y evaluar contra persistencia.';
+   $('aiText').textContent='La arquitectura y el flujo de entrenamiento están preparados. Todavía no hay pesos entrenados ni predicciones de IA activas.';
+  }
+  say('[AI] Estado del modelo: '+d.status+'.');
+ }catch(e){$('aiState').textContent='ESTADO IA NO DISPONIBLE';$('aiSub').textContent='No se pudo consultar el estado del modelo.';say('[AI] '+e.message);}
+}
 async function loadModels(){for(const [path,id] of [['gfs','gfs'],['gefs','gefs']]){try{let r=await fetch(backend+'/api/models/'+path);if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$(id).textContent='DATOS RECIBIDOS';$(id).className='state ok';say('[MODEL] '+path.toUpperCase()+' feed recibido.');if(path==='gfs'&&d.hourly&&d.hourly.length){let h=d.hourly[0];$('aiText').textContent='GFS recibido para Paraguay. CAPE: '+(h.cape??'N/D')+' J/kg · CIN: '+(h.convective_inhibition??'N/D')+' J/kg · ráfagas: '+(h.wind_gusts_10m??'N/D')+' km/h. Variables del modelo, no probabilidad de tiempo severo.';$('aiState').textContent='GFS ACTUALIZADO';$('aiSub').textContent='Guía numérica; falta validación observacional.';}}catch(e){$(id).textContent='NO DISPONIBLE';$(id).className='state bad';say('[MODEL] '+path.toUpperCase()+' '+e.message)}}}
-async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe(),loadDepartments(),loadGLM()]);}
-autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels();loadGLM()},900000);setInterval(()=>{probe();loadDepartments()},86400000);
+async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe(),loadDepartments(),loadGLM(),loadAIStatus()]);}
+autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels();loadGLM();loadAIStatus()},900000);setInterval(()=>{probe();loadDepartments()},86400000);
 let playing=false,timer=null;$('play').onclick=()=>{if(playing){clearInterval(timer);playing=false;$('play').textContent='▶';}else{say('[LOOP] Quicklooks NOAA en vivo; esta conexión actualiza imágenes, no reconstruye un archivo histórico.');$('frameLabel').textContent='IMÁGENES EN VIVO · 15 MIN';$('play').textContent='Ⅱ';playing=true;timer=setInterval(()=>loadSatellites(),900000);}};
 </script></body></html>
