@@ -231,3 +231,7 @@ async def gefs_diagnostics():
 
 from nowcast import router
 app.include_router(router)
+
+
+from extras import router as extras_router
+app.include_router(extras_router)
