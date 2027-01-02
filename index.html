@@ -44,6 +44,32 @@ async function loadDepartments(){
   departmentsLayer.addTo(map);say('[MAP] Límites departamentales cargados · '+data.features.length+' entidades.');
  }catch(e){say('[DEPARTAMENTOS] '+e.message);}
 }
+let dmhLayer=null;
+function safeText(v){return String(v??'N/D').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function loadDMHStations(){
+ try{
+  const r=await fetch(backend+'/api/dmh/stations?max_age_minutes=90');
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();
+  if(dmhLayer)map.removeLayer(dmhLayer);
+  dmhLayer=L.layerGroup();
+  (data.stations||[]).forEach(s=>{
+   const popup='<b>'+safeText(s.name)+'</b><br>'+safeText(s.city)+', '+safeText(s.department)+
+    '<hr style="border-color:#29465c"><b>Temp.:</b> '+safeText(s.temperature_c)+' °C<br>'+
+    '<b>Humedad:</b> '+safeText(s.humidity_pct)+' %<br>'+
+    '<b>Presión:</b> '+safeText(s.pressure_hpa)+' hPa<br>'+
+    '<b>Lluvia:</b> '+safeText(s.precipitation_mm)+' mm<br>'+
+    '<b>Viento:</b> '+safeText(s.wind_speed_ms)+' m/s · '+safeText(s.wind_direction_text)+
+    '<br><b>Observación:</b> '+safeText(s.observed_at_local||s.observed_at_utc)+
+    '<br><b>Antigüedad:</b> '+safeText(s.age_minutes)+' min<br><small>Fuente: DMH/DINAC</small>';
+   L.circleMarker([s.lat,s.lon],{radius:6,color:'#55e1d0',weight:2,fillColor:'#0c8f83',fillOpacity:.9})
+    .bindPopup(popup).bindTooltip(safeText(s.name)+' · '+safeText(s.temperature_c)+' °C').addTo(dmhLayer);
+  });
+  dmhLayer.addTo(map);
+  $('mapstatus').textContent='DMH/DINAC · '+(data.count||0)+' estaciones con datos de los últimos 90 min';
+  say('[DMH] '+(data.count||0)+' estaciones recientes cargadas desde el feed oficial.');
+ }catch(e){$('mapstatus').textContent='DMH/DINAC · datos no disponibles';say('[DMH] '+e.message);}
+}
 async function loadGLM(){
  try{
   const r=await fetch(backend+'/api/glm');if(!r.ok)throw Error('HTTP '+r.status);
@@ -81,7 +107,7 @@ async function loadAIStatus(){
  }catch(e){$('aiState').textContent='ESTADO IA NO DISPONIBLE';$('aiSub').textContent='No se pudo consultar el estado del modelo.';say('[AI] '+e.message);}
 }
 async function loadModels(){for(const [path,id] of [['gfs','gfs'],['gefs','gefs']]){try{let r=await fetch(backend+'/api/models/'+path);if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();$(id).textContent='DATOS RECIBIDOS';$(id).className='state ok';say('[MODEL] '+path.toUpperCase()+' feed recibido.');if(path==='gfs'&&d.hourly&&d.hourly.length){let h=d.hourly[0];$('aiText').textContent='GFS recibido para Paraguay. CAPE: '+(h.cape??'N/D')+' J/kg · CIN: '+(h.convective_inhibition??'N/D')+' J/kg · ráfagas: '+(h.wind_gusts_10m??'N/D')+' km/h. Variables del modelo, no probabilidad de tiempo severo.';$('aiState').textContent='GFS ACTUALIZADO';$('aiSub').textContent='Guía numérica; falta validación observacional.';}}catch(e){$(id).textContent='NO DISPONIBLE';$(id).className='state bad';say('[MODEL] '+path.toUpperCase()+' '+e.message)}}}
-async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe(),loadDepartments(),loadGLM(),loadAIStatus()]);}
-autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels();loadGLM();loadAIStatus()},900000);setInterval(()=>{probe();loadDepartments()},86400000);
+async function autoStart(){say('[AI] Adquisición automática iniciada.');await checkBackend();await Promise.all([loadSatellites(),loadModels(),probe(),loadDepartments(),loadGLM(),loadDMHStations(),loadAIStatus()]);}
+autoStart();setInterval(()=>{checkBackend();loadSatellites();loadModels();loadGLM();loadAIStatus()},900000);setInterval(()=>{probe();loadDepartments()},86400000);setInterval(loadDMHStations,300000);
 let playing=false,timer=null;$('play').onclick=()=>{if(playing){clearInterval(timer);playing=false;$('play').textContent='▶';}else{say('[LOOP] Quicklooks NOAA en vivo; esta conexión actualiza imágenes, no reconstruye un archivo histórico.');$('frameLabel').textContent='IMÁGENES EN VIVO · 15 MIN';$('play').textContent='Ⅱ';playing=true;timer=setInterval(()=>loadSatellites(),900000);}};
 </script></body></html>
