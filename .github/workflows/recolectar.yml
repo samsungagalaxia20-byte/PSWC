@@ -1,0 +1,40 @@
+name: Recolectar DMH
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: recolectar-dmh
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Descargar rama de historial
+        uses: actions/checkout@v4
+        with:
+          ref: datos
+          path: historial
+          fetch-depth: 0
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Recolectar observaciones DMH
+        run: python scripts/recolectar_dmh.py historial/dmh
+      - name: Guardar historial en rama datos
+        run: |
+          cd historial
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dmh/
+          if git diff --cached --quiet; then
+            echo "Sin observaciones nuevas para guardar."
+          else
+            git commit -m "data: recolectar observaciones DMH"
+            git push origin datos
+          fi
