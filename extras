@@ -1,0 +1,44 @@
+"""Rayos GLM (GOES-19) y departamentos de Paraguay."""
+import time, datetime as dt
+import httpx
+from fastapi import APIRouter, HTTPException
+
+router, cache = APIRouter(), {}
+
+def cached(key, ttl, fn):
+    if key not in cache or time.time() - cache[key][0] > ttl:
+        try: cache[key] = (time.time(), fn())
+        except Exception as e: raise HTTPException(503, str(e))
+    return cache[key][1]
+
+def read_glm():
+    import s3fs, xarray as xr
+    fs, now, files = s3fs.S3FileSystem(anon=True), dt.datetime.now(dt.timezone.utc), []
+    fs.invalidate_cache()
+    for h in (1, 0):
+        t = now - dt.timedelta(hours=h)
+        files += sorted(fs.glob(f"noaa-goes19/GLM-L2-LCFA/{t:%Y/%j/%H}/*.nc"))
+    files = files[-15:]  # unos 5 minutos
+    if not files: raise RuntimeError("SIN DATOS")
+    out, last = [], None
+    for path in files:
+        with fs.open(path, "rb") as f, xr.open_dataset(f, engine="h5netcdf") as ds:
+            last = ds.attrs.get("time_coverage_end")
+            for kind in ("flash", "group"):
+                for la, lo in zip(ds[f"{kind}_lat"].values, ds[f"{kind}_lon"].values):
+                    if -30 <= la <= -18 and -65 <= lo <= -50:
+                        out.append([round(float(la), 2), round(float(lo), 2), kind])
+    age = now - dt.datetime.fromisoformat(last.replace("Z", "+00:00"))
+    if age.total_seconds() > 900: raise RuntimeError("DATOS VENCIDOS")
+    return {"hasta": last, "minutos": 5, "puntos": out}
+
+def read_departments():
+    with httpx.Client(timeout=60, follow_redirects=True) as c:
+        meta = c.get("https://www.geoboundaries.org/api/current/gbOpen/PRY/ADM1/").raise_for_status().json()
+        return c.get(meta["simplifiedGeometryGeoJSON"]).raise_for_status().json()
+
+@router.get("/api/glm")
+def glm(): return cached("glm", 60, read_glm)
+
+@router.get("/api/departamentos")
+def departments(): return cached("dep", 86400, read_departments)
