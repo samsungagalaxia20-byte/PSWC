@@ -256,4 +256,7 @@ def ai_status():
 
 from lluvia import router as lluvia_router
 app.include_router(lluvia_router)
-\n\nfrom dmh import router as dmh_router\napp.include_router(dmh_router)\n
+
+
+from dmh import router as dmh_router
+app.include_router(dmh_router)\n
