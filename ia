@@ -1,0 +1,67 @@
+"""Google Colab (GPU). Antes: !pip install s3fs h5netcdf xarray
+Predice qué píxeles tendrán topes <= -52 °C dentro de 30 minutos."""
+import datetime as dt, numpy as np, s3fs, xarray as xr, torch
+from torch import nn
+
+DIAS_TRAIN = ["2025-10-20", "2025-11-08", "2025-12-05"]  # cambiar por días con tormentas
+DIAS_TEST = ["2026-01-15"]  # nunca se usan para entrenar
+VENTANA = ((0.0319, 0.0590), (-0.0564, -0.0810))  # Paraguay
+fs = s3fs.S3FileSystem(anon=True)
+
+def frame(t):
+    files = [f for f in fs.glob(f"noaa-goes19/ABI-L2-CMIPF/{t:%Y/%j/%H}/*.nc")
+             if "C13_" in f and f"_s{t:%Y%j%H%M}"[:-1] in f]
+    if not files: return None
+    fs.get(files[0], "/tmp/g.nc")
+    with xr.open_dataset("/tmp/g.nc", engine="h5netcdf") as ds:
+        a = ds.CMI.sel(x=slice(*VENTANA[0]), y=slice(*VENTANA[1])).values
+    a = a[:a.shape[0]//64*64:2, :a.shape[1]//64*64:2]
+    return np.nan_to_num(a, nan=300.0).astype("float32")
+
+def pares(dias):
+    X, Y = [], []
+    for d in dias:
+        cache = {}
+        for m in range(0, 1440, 30):
+            cache[m] = frame(dt.datetime.fromisoformat(d) + dt.timedelta(minutes=m))
+        for m in range(30, 1410, 30):
+            a, b, c = cache[m-30], cache[m], cache[m+30]
+            if a is None or b is None or c is None: continue
+            X.append((np.stack([a, b]) - 260) / 40); Y.append((c <= 221)[None])
+        print(d, "listo,", len(X), "muestras")
+    return torch.tensor(np.array(X)), torch.tensor(np.array(Y), dtype=torch.float32)
+
+def bloque(i, o):
+    return nn.Sequential(nn.Conv2d(i, o, 3, padding=1), nn.ReLU(), nn.Conv2d(o, o, 3, padding=1), nn.ReLU())
+
+class UNet(nn.Module):
+    def __init__(s):
+        super().__init__()
+        s.a, s.b, s.c = bloque(2, 16), bloque(16, 32), bloque(32, 64)
+        s.u1, s.u2 = nn.ConvTranspose2d(64, 32, 2, 2), nn.ConvTranspose2d(32, 16, 2, 2)
+        s.d, s.e, s.out = bloque(64, 32), bloque(32, 16), nn.Conv2d(16, 1, 1)
+        s.pool = nn.MaxPool2d(2)
+    def forward(s, x):
+        a = s.a(x); b = s.b(s.pool(a)); c = s.c(s.pool(b))
+        d = s.d(torch.cat([s.u1(c), b], 1))
+        return s.out(s.e(torch.cat([s.u2(d), a], 1)))
+
+def csi(p, y):
+    return ((p & y).sum() / (p | y).sum().clamp(min=1)).item()
+
+def entrenar():
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    X, Y = pares(DIAS_TRAIN); Xt, Yt = pares(DIAS_TEST)
+    net = UNet().to(dev); opt = torch.optim.Adam(net.parameters(), 1e-3)
+    loss = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(5.0, device=dev))
+    for ep in range(20):
+        for i in torch.randperm(len(X)).split(8):
+            opt.zero_grad(); l = loss(net(X[i].to(dev)), Y[i].to(dev)); l.backward(); opt.step()
+        print("época", ep + 1, round(l.item(), 3))
+    net.eval()
+    with torch.no_grad(): P = torch.cat([net(b.to(dev)).cpu() > 0 for b in Xt.split(8)])
+    persistencia = (Xt[:, 1:2] * 40 + 260) <= 221
+    print("CSI IA:", csi(P, Yt > 0), "| CSI persistencia:", csi(persistencia, Yt > 0))
+    torch.save(net.state_dict(), "pswc_unet.pt")
+
+entrenar()
